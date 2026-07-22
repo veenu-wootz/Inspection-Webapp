@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Web-only: React Native's flex:1 chain (SafeAreaView -> View -> ...) needs a
+   sized ancestor to fill. Native screens are always full physical size
+   automatically; on web there's no such guarantee unless html/body/#root
+   are told to fill the viewport, so give them one here. Without this, every
+   flex:1 container on web shrink-wraps to its content instead of the
+   screen — e.g. header rows collapse to the width of their text. */
+html, body, #root {
+  height: 100%;
+}
+
