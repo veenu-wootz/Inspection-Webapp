@@ -26,8 +26,8 @@ pnpm-debug.log*
 *.sln
 *.sw?
 
-# Local agent/tool settings (machine-specific)
-.claude/settings.local.json
+# Local agent/tool settings and session artifacts (machine-specific)
+.claude/
 
 # Local env
 .env

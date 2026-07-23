@@ -3,34 +3,48 @@ import { View, Text, Pressable, ScrollView, Alert } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { X, Upload } from "../icons";
+import { X, Upload, LayoutTemplate } from "../icons";
 import { Field, TextField, SegmentedField, SelectField } from "../components/FormFields";
+import { BackButton } from "../components/BackButton";
+import { QUALITY_REQUIREMENTS, SAMPLE_INSPECTIONS } from "../sampleContent";
 import type { StackParamList } from "../navigation/types";
 
 const ASSEMBLIES = ["Cylinder Head A-209", "Crankshaft A-208", "Gearbox Assembly A-207", "Valve Train A-211", "Connecting Rod A-205"];
 const VENDORS = ["Precision Parts Ltd.", "MetalForge Industries", "CastTech Foundries", "SpringWorks Co.", "ForgeMax Ltd."];
 const TYPES = ["Client Sample", "Production Sample", "Supplier Sample"] as const;
+const TYPE_LABELS = ["Client", "Production", "Supplier"];
 
-// Mirrors CreateInspectionModal from the web app's Inspections.tsx, as a
-// full-screen modal route rather than a centred dialog. This screen only
-// previews the form — submitting shows a confirmation and goes back, it
+// Mirrors CreateInspectionModal from the web app's Inspections.tsx. Lives as
+// a root-level route (see RootNavigator.tsx) so it covers the tab bar like a
+// real full-screen form rather than a sheet floating over it. This screen
+// only previews the form — submitting shows a confirmation and goes back, it
 // does not add to any list (see src/sampleContent.ts: no data layer here).
 export function CreateInspectionScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParamList>>();
   const route = useRoute<RouteProp<StackParamList, "CreateInspection">>();
   const prefillAssembly = route.params?.prefillAssembly;
+  // Three modes: create (blank), template (prefilled from an assembly's
+  // template), and edit (prefilled from an existing inspection — opened via
+  // the pencil on the detail page).
+  const editing = route.params?.editInspectionId
+    ? SAMPLE_INSPECTIONS.find(i => i.id === route.params?.editInspectionId)
+    : undefined;
+  const isEdit = !!editing;
+  // When opened from a template card, this is the assembly's template — its
+  // parameters are surfaced up top so the screen doubles as a template detail.
+  const template = prefillAssembly ? QUALITY_REQUIREMENTS.find(r => r.assemblyName === prefillAssembly) : undefined;
 
-  const [title, setTitle] = useState(prefillAssembly ? `${prefillAssembly} — Inspection` : "");
-  const [type, setType] = useState<typeof TYPES[number]>("Production Sample");
-  const [partNumber, setPartNumber] = useState("");
-  const [assembly, setAssembly] = useState(prefillAssembly ?? "");
-  const [vendor, setVendor] = useState("");
-  const [customer, setCustomer] = useState("");
-  const [qty, setQty] = useState("");
-  const [totalSamples, setTotalSamples] = useState("");
-  const [itemCode, setItemCode] = useState("");
-  const [rmGrade, setRmGrade] = useState("");
-  const [heatNo, setHeatNo] = useState("");
+  const [title, setTitle] = useState(editing?.title ?? (prefillAssembly ? `${prefillAssembly} — Inspection` : ""));
+  const [type, setType] = useState<typeof TYPES[number]>(editing?.type ?? "Production Sample");
+  const [partNumber, setPartNumber] = useState(editing?.partNumber ?? "");
+  const [assembly, setAssembly] = useState(editing?.assemblyName ?? prefillAssembly ?? "");
+  const [vendor, setVendor] = useState(editing?.vendorName ?? "");
+  const [customer, setCustomer] = useState(editing?.customerName ?? "");
+  const [qty, setQty] = useState(editing?.qty !== undefined ? String(editing.qty) : "");
+  const [totalSamples, setTotalSamples] = useState(editing?.totalSamples !== undefined ? String(editing.totalSamples) : "");
+  const [itemCode, setItemCode] = useState(editing?.itemCode ?? "");
+  const [rmGrade, setRmGrade] = useState(editing?.rmGrade ?? "");
+  const [heatNo, setHeatNo] = useState(editing?.heatNo ?? "");
   const [uploading, setUploading] = useState(false);
   const [pdfName, setPdfName] = useState("");
 
@@ -44,28 +58,56 @@ export function CreateInspectionScreen() {
       Alert.alert("Missing details", "Please fill in the required fields.");
       return;
     }
-    Alert.alert("Inspection created", title, [{ text: "OK", onPress: () => navigation.goBack() }]);
+    Alert.alert(isEdit ? "Changes saved" : "Inspection created", title, [{ text: "OK", onPress: () => navigation.goBack() }]);
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-[#1a1d26]">
-      <View className="flex-row items-center justify-between px-5 py-4 border-b border-[#2a2d35]">
-        <View>
-          <Text className="text-white text-[17px] font-semibold">Create New Inspection</Text>
-          <Text className="text-[#6b7280] text-[12px] mt-0.5">Fill in the details to start a new inspection</Text>
+    <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-[#13161e]">
+      {/* Header matches the Detail/Report pages: same title size, same
+          padding rhythm, no leading/trailing button — Cancel below covers
+          dismissal, so there's no redundant close affordance up here. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }} className="px-4 pt-3 pb-2">
+        <BackButton />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text className="text-white text-[18px] font-semibold">{isEdit ? "Edit Inspection" : "Create Inspection"}</Text>
+          <Text className="text-[#6b7280] text-[13px] mt-0.5">
+            {isEdit ? "Update the inspection details" : template ? "Fill in the details to use the template" : "Fill in the details to start a new inspection"}
+          </Text>
         </View>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10} className="p-1.5 rounded-lg active:bg-[#2a2d35]">
-          <X size={20} color="#6b7280" />
-        </Pressable>
       </View>
 
-      <ScrollView className="flex-1 px-5 pt-5" contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView className="flex-1 px-4 pt-4" contentContainerStyle={{ paddingBottom: 16 }}>
+        {/* Template summary — what gets auto-created on Start, shown before the
+            form so this page also serves as a read-through template detail. */}
+        {template && (
+          <View className="bg-[#1a1d26] border border-[#2a2d35] rounded-2xl p-4 mb-5">
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }} className="mb-3">
+              <LayoutTemplate size={15} color="#D99E02" />
+              <Text className="text-white text-[13px] font-semibold">Included Parameters</Text>
+              <Text className="text-[#6b7280] text-[13px]">({template.parameters.length})</Text>
+            </View>
+            {template.parameters.length === 0 ? (
+              <Text className="text-[#6b7280] text-[13px]">No parameters defined yet.</Text>
+            ) : (
+              <View style={{ gap: 9 }}>
+                {template.parameters.map(p => (
+                  <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: "#6b7280" }} />
+                    <Text className="text-[#9ca3af] text-[13px]">{p.name}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
         <Field label="Title">
           <TextField value={title} onChangeText={setTitle} placeholder="Inspection title" />
         </Field>
 
-        <Field label="Type" required>
-          <SegmentedField options={TYPES as unknown as string[]} value={type} onChange={v => setType(v as typeof TYPES[number])} />
+        <Field label="Sample Type" required>
+          <SegmentedField options={TYPES as unknown as string[]} labels={TYPE_LABELS}
+            value={type} onChange={v => setType(v as typeof TYPES[number])} />
         </Field>
 
         <Field label="Part Number">
@@ -110,10 +152,14 @@ export function CreateInspectionScreen() {
         <Field label="Heat No." required><TextField value={heatNo} onChangeText={setHeatNo} placeholder="Heat No." /></Field>
       </ScrollView>
 
-      <View className="px-5 py-4 border-t border-[#2a2d35] gap-3">
-        <Text className="text-[#6b7280] text-[11px]"><Text className="text-red-400">*</Text> Required fields</Text>
-        <Pressable onPress={submit} className="py-3.5 rounded-xl bg-[#D99E02] active:bg-[#E8B422] items-center">
-          <Text className="text-[#0f1117] text-[15px] font-semibold">Create Inspection</Text>
+      <View style={{ flexDirection: "row", gap: 12 }} className="px-4 py-4 border-t border-[#2a2d35]">
+        <Pressable onPress={() => navigation.goBack()}
+          style={{ flex: 1 }} className="py-3.5 rounded-xl border border-[#2a2d35] items-center active:bg-[#1e2130]">
+          <Text className="text-[#9ca3af] text-[15px] font-medium">Cancel</Text>
+        </Pressable>
+        <Pressable onPress={submit}
+          style={{ flex: 1 }} className="py-3.5 rounded-xl bg-[#D99E02] active:bg-[#E8B422] items-center">
+          <Text className="text-[#0f1117] text-[15px] font-semibold">{isEdit ? "Save Changes" : "Create Inspection"}</Text>
         </Pressable>
       </View>
     </SafeAreaView>

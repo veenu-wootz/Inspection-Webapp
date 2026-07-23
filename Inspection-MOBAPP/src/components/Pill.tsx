@@ -19,9 +19,10 @@ export function Pill({
   const pad = size === "sm" ? "px-2 py-0.5" : "px-2.5 py-1";
   const fontSize = size === "sm" ? "text-[11px]" : "text-[12px]";
   return (
-    <View className={`flex-row items-center gap-1.5 ${pad} rounded-full border ${bg} ${border}`}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+      className={`${pad} rounded-full border ${bg} ${border}`}>
       {Icon ? (
-        <Icon size={size === "sm" ? 11 : 13} color={dotColor} fill={dotColor} />
+        <Icon size={size === "sm" ? 12 : 14} color={dotColor} />
       ) : dotColor ? (
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dotColor }} />
       ) : null}

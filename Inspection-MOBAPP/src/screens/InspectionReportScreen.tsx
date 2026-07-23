@@ -2,10 +2,11 @@ import { View, Text, Pressable, ScrollView, Alert } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Download, Printer, CheckCircle, XCircle } from "../icons";
+import { Download, Printer, CheckCircle, XCircle } from "../icons";
 import { SAMPLE_INSPECTIONS, type SamplePoint } from "../sampleContent";
 import { cardStatusStyle, pointStatusStyle, type PointStatus } from "../theme";
 import { Pill } from "../components/Pill";
+import { BackButton } from "../components/BackButton";
 import type { StackParamList } from "../navigation/types";
 
 // Mirrors InspectionReport from the web app. The web version lays each
@@ -57,7 +58,7 @@ export function InspectionReportScreen() {
             })}
           </View>
         )}
-        {p.nrReason && <Text className="text-[#6b7280] text-[12px] mt-2">N/R Reason: <Text className="text-amber-400">{p.nrReason}</Text></Text>}
+        {p.nrReason && <Text className="text-[#6b7280] text-[12px] mt-2">N/A Reason: <Text className="text-amber-400">{p.nrReason}</Text></Text>}
         {p.comment && <Text className="text-[#6b7280] text-[12px] mt-2">{p.comment}</Text>}
       </View>
     );
@@ -67,9 +68,7 @@ export function InspectionReportScreen() {
     <SafeAreaView edges={["top"]} className="flex-1 bg-[#13161e]">
       <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
         <View className="flex-row items-center gap-3 flex-1 min-w-0">
-          <Pressable onPress={() => navigation.goBack()} className="p-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
-            <ArrowLeft size={17} color="#9ca3af" />
-          </Pressable>
+          <BackButton />
           <Text className="text-white text-[18px] font-semibold">Inspection Report</Text>
         </View>
         <View className="flex-row items-center gap-2">
@@ -141,7 +140,7 @@ export function InspectionReportScreen() {
           <View className="px-5 py-5">
             <Text className="text-[#9ca3af] text-[11px] font-semibold uppercase tracking-wider mb-3">Inspection Summary</Text>
             <View className="flex-row flex-wrap gap-4 mb-4">
-              {(["Pass", "Doubt", "Fail", "N/R"] as PointStatus[]).map(s => {
+              {(["Pass", "Doubt", "Fail", "N/A"] as PointStatus[]).map(s => {
                 const pc = pointStatusStyle[s];
                 return (
                   <View key={s} className="flex-row items-center gap-1.5">

@@ -4,38 +4,47 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  ArrowLeft, Send, Copy, MoreVertical, Plus, FileText, Trash2,
+  Send, MoreVertical, Plus, Download, Trash2, Copy, Pencil,
   ChevronRight, MessageSquare, CircleCheck, CircleHelp,
 } from "../icons";
-import { SAMPLE_INSPECTIONS, SAMPLE_DRAWING_URL, REVIEWERS, type SamplePoint, type PointType } from "../sampleContent";
-import { cardStatusStyle, stageTagStyle, pointStatusStyle, type PointStatus } from "../theme";
+import { SAMPLE_INSPECTIONS, SAMPLE_DRAWING_URL, REVIEWERS, thumbnail, type SamplePoint, type PointType } from "../sampleContent";
+import { displayStatus, pointStatusStyle, type PointStatus } from "../theme";
 import { Pill } from "../components/Pill";
-import { DrawingViewer } from "../components/DrawingViewer";
+import { BackButton } from "../components/BackButton";
+import { DrawingPreview } from "../components/DrawingPreview";
 import { BottomSheet } from "../components/BottomSheet";
 import { SelectField, TextField, Field } from "../components/FormFields";
 import type { StackParamList } from "../navigation/types";
 
 const POINT_TYPES: PointType[] = ["Dimension", "Visual", "Test/Reports"];
 
-function PointRow({ point, onPress }: { point: SamplePoint; onPress: () => void }) {
+// Parameter row — the whole row opens the point's detail; the trailing pencil
+// jumps straight into editing that parameter. Read-only inspections show a
+// plain chevron instead of the pencil.
+function PointRow({ point, onPress, onEdit, canEdit }: {
+  point: SamplePoint; onPress: () => void; onEdit: () => void; canEdit: boolean;
+}) {
   const pc = pointStatusStyle[point.status];
   return (
     <Pressable onPress={onPress}
-      className="flex-row items-center gap-3 px-4 py-3.5 border border-[#2a2d35] rounded-xl active:bg-[#1e2130]">
-      <View className="flex-1 min-w-0">
+      style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+      className="px-4 py-3.5 border border-[#2a2d35] rounded-xl active:bg-[#1e2130]">
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text className="text-white text-[14px] font-medium">{point.parameterName}</Text>
         <Text className="text-[#6b7280] text-[12px] mt-0.5">{point.type}</Text>
       </View>
       <Pill label={point.status} bg={pc.bg} text={pc.text} border={pc.border} dotColor={pc.dot} size="sm" />
-      <ChevronRight size={15} color="#6b7280" />
+      {canEdit ? (
+        <Pressable onPress={onEdit} hitSlop={6} className="p-1.5 rounded-lg bg-[#232733] border border-[#3a3f4c] active:bg-[#2f3542]">
+          <Pencil size={14} color="#D99E02" />
+        </Pressable>
+      ) : (
+        <ChevronRight size={15} color="#6b7280" />
+      )}
     </Pressable>
   );
 }
 
-// Mirrors InspectionDetail from the web app: meta grid, drawing viewer,
-// 4-column status summary, and a grouped/filterable parameter list. Layout
-// is collapsed to a single scrolling column (the web's 2/3 + 1/3 grid has no
-// equivalent on a phone-width screen).
 export function InspectionDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParamList>>();
   const route = useRoute<RouteProp<StackParamList, "InspectionDetail">>();
@@ -65,53 +74,58 @@ export function InspectionDetailScreen() {
     );
   }
 
-  const sc = cardStatusStyle[inspection.cardStatus];
-  const isReadOnly = inspection.cardStatus === "verified" || inspection.stageTag === "Awaiting Review";
-  const StatusIcon = inspection.cardStatus === "verified" ? CircleCheck : CircleHelp;
+  const verified = inspection.cardStatus === "verified";
+  const isReadOnly = verified || inspection.stageTag === "Awaiting Review";
+  const ds = displayStatus(inspection.cardStatus, inspection.stageTag);
+  // Awaiting-review inspections assigned to the current user read "Pending
+  // Review". Verified/Unverified carry an icon; sub-states carry a dot.
+  const statusLabel = ds.kind === "awaiting" && inspection.assignedToMe ? "Pending Review" : ds.label;
+  const statusIcon = ds.kind === "verified" ? CircleCheck : ds.kind === "unverified" ? CircleHelp : undefined;
+
+  const editInspection = () => navigation.navigate("CreateInspection", { editInspectionId: inspection.id });
 
   const statusTabs: { value: PointStatus | "all"; label: string }[] = [
     { value: "all", label: "All" }, { value: "Pass", label: "Pass" }, { value: "Doubt", label: "Doubt" },
-    { value: "Fail", label: "Fail" }, { value: "N/R", label: "N/R" },
+    { value: "Fail", label: "Fail" }, { value: "N/A", label: "N/A" },
+  ];
+
+  const fields: { label: string; value: string }[] = [
+    { label: "Assembly", value: inspection.assemblyName },
+    { label: "Part Number", value: inspection.partNumber },
+    { label: "Type", value: inspection.type },
+    { label: "Vendor", value: inspection.vendorName ?? "—" },
+    { label: "Customer", value: inspection.customerName ?? "—" },
+    { label: "Qty / Samples", value: `${inspection.qty} / ${inspection.totalSamples}` },
+    { label: "Item Code", value: inspection.itemCode },
+    { label: "RM Grade", value: inspection.rmGrade },
+    { label: "Heat No.", value: inspection.heatNo },
+    { label: "Created By", value: inspection.createdBy },
+    { label: "Updated At", value: inspection.date },
+    { label: "Reviewer", value: inspection.reviewer ?? "—" },
   ];
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-[#13161e]">
-      <View className="flex-row items-center gap-3 px-4 pt-3 pb-2">
-        <Pressable onPress={() => navigation.goBack()} className="p-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
-          <ArrowLeft size={17} color="#9ca3af" />
-        </Pressable>
-        <View className="flex-1 min-w-0">
-          <Text numberOfLines={1} className="text-white text-[18px] font-semibold">{inspection.title}</Text>
-          <View className="flex-row items-center gap-2 mt-1">
-            <Text className="text-[#6b7280] text-[13px]">{inspection.id} · {inspection.assemblyName}</Text>
-          </View>
+      {/* Header: back · cropped title + created date · send · overflow */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }} className="px-4 pt-3 pb-3">
+        <BackButton />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} className="text-white text-[17px] font-semibold">{inspection.title}</Text>
+          <Text className="text-[#6b7280] text-[12px] mt-0.5">Created {inspection.createdAt}</Text>
         </View>
+        {!isReadOnly && (
+          <Pressable onPress={() => setShowSendReview(true)} hitSlop={6}
+            className="p-2 rounded-xl bg-[#D99E02]/10 border border-[#D99E02]/25 active:bg-[#D99E02]/20">
+            <Send size={17} color="#D99E02" />
+          </Pressable>
+        )}
+        <Pressable onPress={() => setShowMenu(true)} hitSlop={6}
+          className="p-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
+          <MoreVertical size={17} color="#9ca3af" />
+        </Pressable>
       </View>
 
       <ScrollView className="flex-1 px-4" contentContainerStyle={{ paddingBottom: 32 }}>
-        <View className="flex-row items-center flex-wrap gap-2 mb-4">
-          <Pill label={inspection.cardStatus === "verified" ? "Verified" : "Unverified"}
-            bg={sc.bg} text={sc.text} border={sc.border} icon={StatusIcon}
-            dotColor={inspection.cardStatus === "verified" ? "#34d399" : "#6b7280"} />
-          {!isReadOnly && (
-            <>
-              <Pressable onPress={() => setShowSendReview(true)}
-                className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
-                <Send size={13} color="#9ca3af" />
-                <Text className="text-[#9ca3af] text-[12px] font-medium">Send for Review</Text>
-              </Pressable>
-              <Pressable onPress={() => Alert.alert("Duplicated", "A copy of this inspection would be created.")}
-                className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
-                <Copy size={13} color="#9ca3af" />
-                <Text className="text-[#9ca3af] text-[12px] font-medium">Duplicate</Text>
-              </Pressable>
-            </>
-          )}
-          <Pressable onPress={() => setShowMenu(true)} className="p-2 rounded-xl bg-[#1a1d26] border border-[#2a2d35] active:bg-[#1e2130]">
-            <MoreVertical size={16} color="#6b7280" />
-          </Pressable>
-        </View>
-
         {inspection.reviewerComment && (
           <View className={`flex-row items-start gap-3 px-4 py-3 rounded-xl border mb-4 ${inspection.reviewOutcome === "rework" ? "bg-red-500/5 border-red-500/20" : "bg-green-500/5 border-green-500/20"}`}>
             <MessageSquare size={15} color={inspection.reviewOutcome === "rework" ? "#f87171" : "#4ade80"} style={{ marginTop: 2 }} />
@@ -124,61 +138,40 @@ export function InspectionDetailScreen() {
           </View>
         )}
 
-        {/* Inspection Details */}
+        {/* Inspection details — status pill + edit on top, then full title, then fields */}
         <View className="bg-[#1a1d26] border border-[#2a2d35] rounded-2xl p-4 mb-4">
-          <Text className="text-[#9ca3af] text-[11px] font-semibold uppercase tracking-wider mb-3">Inspection Details</Text>
-          <View className="flex-row flex-wrap">
-            {[
-              { label: "Assembly", value: inspection.assemblyName },
-              { label: "Part Number", value: inspection.partNumber },
-              { label: "Type", value: inspection.type },
-              { label: "Vendor", value: inspection.vendorName ?? "—" },
-              { label: "Customer", value: inspection.customerName ?? "—" },
-              { label: "Qty / Samples", value: `${inspection.qty} / ${inspection.totalSamples}` },
-              { label: "Item Code", value: inspection.itemCode },
-              { label: "RM Grade", value: inspection.rmGrade },
-              { label: "Heat No.", value: inspection.heatNo },
-              { label: "Created By", value: inspection.createdBy },
-              { label: "Created At", value: inspection.createdAt },
-              { label: "Reviewer", value: inspection.reviewer ?? "—" },
-            ].map(({ label, value }) => (
-              <View key={label} style={{ width: "50%" }} className="mb-3 pr-2">
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }} className="mb-3">
+            <Pill label={statusLabel} bg={ds.bg} text={ds.text} border={ds.border}
+              dotColor={ds.dot} icon={statusIcon} />
+            {!isReadOnly && (
+              <Pressable onPress={editInspection} hitSlop={6}
+                className="flex-row items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#232733] border border-[#3a3f4c] active:bg-[#2f3542]">
+                <Pencil size={13} color="#D99E02" />
+                <Text className="text-[#d1d5db] text-[12px] font-medium">Edit</Text>
+              </Pressable>
+            )}
+          </View>
+
+          <Text className="text-white text-[16px] font-semibold mb-3">{inspection.title}</Text>
+
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+            {fields.map(({ label, value }) => (
+              <View key={label} style={{ width: "50%", paddingRight: 8 }} className="mb-3">
                 <Text className="text-[#6b7280] text-[11px] mb-0.5">{label}</Text>
-                <Text numberOfLines={1} className="text-[#d1d5db] text-[13px]">{value}</Text>
+                <Text className="text-[#d1d5db] text-[13px]">{value}</Text>
               </View>
             ))}
           </View>
-        </View>
 
-        {/* Drawing */}
-        <View className="bg-[#1a1d26] border border-[#2a2d35] rounded-2xl overflow-hidden mb-4">
-          <DrawingViewer url={SAMPLE_DRAWING_URL} height={320} />
-          <View className="flex-row items-center justify-between px-4 py-3 border-t border-[#2a2d35]">
-            <Text numberOfLines={1} className="text-[#6b7280] text-[12px] flex-1">part-drawing-{inspection.partNumber}.pdf</Text>
-          </View>
-        </View>
-
-        {/* Summary */}
-        <View className="bg-[#1a1d26] border border-[#2a2d35] rounded-2xl p-4 mb-4">
-          <Text className="text-[#9ca3af] text-[11px] font-semibold uppercase tracking-wider mb-3">
-            Summary <Text className="normal-case text-[#6b7280]">({inspection.points.length})</Text>
-          </Text>
-          <View className="flex-row">
-            {(["Pass", "Doubt", "Fail", "N/R"] as PointStatus[]).map(s => {
-              const count = inspection.points.filter(p => p.status === s).length;
-              const pc = pointStatusStyle[s];
-              return (
-                <View key={s} className="flex-1 items-center">
-                  <Text className="text-[#9ca3af] text-[12px]">{s}</Text>
-                  <Text className={`text-[15px] font-semibold mt-0.5 ${pc.text}`}>{count}</Text>
-                </View>
-              );
-            })}
+          {/* Drawing attachment — last item in the card, opens full PDF overlay */}
+          <View style={{ borderTopWidth: 1 }} className="border-[#2a2d35] pt-3 mt-1">
+            <DrawingPreview url={SAMPLE_DRAWING_URL} fileName={`part-drawing-${inspection.partNumber}.pdf`}
+              thumbnailUri={thumbnail(inspection.partNumber)} />
           </View>
         </View>
 
         {/* Inspection Parameters */}
-        <View className="flex-row items-center justify-between mb-3">
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }} className="mb-3">
           <Text className="text-white text-[17px] font-semibold">
             Inspection Parameters <Text className="text-[#6b7280] text-[14px] font-normal">({inspection.points.length})</Text>
           </Text>
@@ -191,22 +184,38 @@ export function InspectionDetailScreen() {
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-1 mb-4">
-          <View className="flex-row gap-1 px-1">
-            {statusTabs.map(t => {
-              const count = t.value === "all" ? inspection.points.length : inspection.points.filter(p => p.status === t.value).length;
-              const active = pointFilter === t.value;
+        {/* Summary — counts only (the total lives in the heading above) */}
+        <View className="bg-[#1a1d26] border border-[#2a2d35] rounded-2xl p-4 mb-4">
+          <View style={{ flexDirection: "row" }}>
+            {(["Pass", "Doubt", "Fail", "N/A"] as PointStatus[]).map(s => {
+              const count = inspection.points.filter(p => p.status === s).length;
+              const pc = pointStatusStyle[s];
               return (
-                <Pressable key={t.value} onPress={() => setPointFilter(t.value)}
-                  className={`flex-row items-center gap-1.5 px-3 py-2.5 border-b-2 ${active ? "border-[#D99E02]" : "border-transparent"}`}>
-                  <Text className={`text-[13px] font-semibold ${active ? "text-[#D99E02]" : "text-[#6b7280]"}`}>{t.label}</Text>
-                  <View className={`rounded-full px-1.5 py-0.5 ${active ? "bg-[#D99E02]/10" : "bg-[#2a2d35]"}`}>
-                    <Text className={`text-[10px] font-bold ${active ? "text-[#D99E02]" : "text-[#6b7280]"}`}>{count}</Text>
-                  </View>
-                </Pressable>
+                <View key={s} style={{ flex: 1, alignItems: "center" }}>
+                  <Text className="text-[#9ca3af] text-[12px]">{s}</Text>
+                  <Text className={`text-[15px] font-semibold mt-0.5 ${pc.text}`}>{count}</Text>
+                </View>
               );
             })}
           </View>
+        </View>
+
+        {/* Status filter */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}
+          contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          {statusTabs.map(t => {
+            const count = t.value === "all" ? inspection.points.length : inspection.points.filter(p => p.status === t.value).length;
+            const active = pointFilter === t.value;
+            return (
+              <Pressable key={t.value} onPress={() => setPointFilter(t.value)}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: active ? "#D99E02" : "transparent" }}>
+                <Text className={`text-[13px] font-semibold ${active ? "text-[#D99E02]" : "text-[#6b7280]"}`}>{t.label}</Text>
+                <View className={`rounded-full px-1.5 py-0.5 ${active ? "bg-[#D99E02]/10" : "bg-[#2a2d35]"}`}>
+                  <Text className={`text-[10px] font-bold ${active ? "text-[#D99E02]" : "text-[#6b7280]"}`}>{count}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {inspection.points.length === 0 ? (
@@ -220,8 +229,9 @@ export function InspectionDetailScreen() {
                 <Text className="text-[#6b7280] text-[11px] font-semibold uppercase tracking-wider mb-2">{type} ({byType[type].length})</Text>
                 <View className="gap-2">
                   {byType[type].map(p => (
-                    <PointRow key={p.id} point={p}
-                      onPress={() => navigation.navigate("PointDetail", { inspectionId: inspection.id, pointId: p.id })} />
+                    <PointRow key={p.id} point={p} canEdit={!isReadOnly}
+                      onPress={() => navigation.navigate("PointDetail", { inspectionId: inspection.id, pointId: p.id })}
+                      onEdit={() => navigation.navigate("EditParameter", { inspectionId: inspection.id, pointId: p.id })} />
                   ))}
                 </View>
               </View>
@@ -231,7 +241,7 @@ export function InspectionDetailScreen() {
       </ScrollView>
 
       {/* Overflow menu */}
-      <BottomSheet visible={showMenu} onClose={() => setShowMenu(false)} title="Inspection actions" maxHeightPct={45}>
+      <BottomSheet visible={showMenu} onClose={() => setShowMenu(false)} title="Inspection actions" maxHeightPct={55}>
         <View className="px-2 py-2">
           {!isReadOnly && (
             <Pressable onPress={() => { setShowMenu(false); navigation.navigate("EditParameter", { inspectionId: inspection.id }); }}
@@ -240,11 +250,25 @@ export function InspectionDetailScreen() {
               <Text className="text-[#d1d5db] text-[15px]">Add Inspection Points</Text>
             </Pressable>
           )}
+          {!isReadOnly && (
+            <Pressable onPress={() => { setShowMenu(false); editInspection(); }}
+              className="flex-row items-center gap-3 px-3.5 py-3.5 rounded-lg active:bg-[#1e2130]">
+              <Pencil size={16} color="#9ca3af" />
+              <Text className="text-[#d1d5db] text-[15px]">Edit Inspection</Text>
+            </Pressable>
+          )}
           <Pressable onPress={() => { setShowMenu(false); navigation.navigate("InspectionReport", { inspectionId: inspection.id }); }}
             className="flex-row items-center gap-3 px-3.5 py-3.5 rounded-lg active:bg-[#1e2130]">
-            <FileText size={16} color="#9ca3af" />
+            <Download size={16} color="#9ca3af" />
             <Text className="text-[#d1d5db] text-[15px]">Export Report</Text>
           </Pressable>
+          {!isReadOnly && (
+            <Pressable onPress={() => { setShowMenu(false); Alert.alert("Duplicated", "A copy of this inspection would be created."); }}
+              className="flex-row items-center gap-3 px-3.5 py-3.5 rounded-lg active:bg-[#1e2130]">
+              <Copy size={16} color="#9ca3af" />
+              <Text className="text-[#d1d5db] text-[15px]">Duplicate Inspection</Text>
+            </Pressable>
+          )}
           {!isReadOnly && (
             <Pressable onPress={() => setShowMenu(false)} className="flex-row items-center gap-3 px-3.5 py-3.5 rounded-lg active:bg-red-500/10">
               <Trash2 size={16} color="#f87171" />

@@ -8,6 +8,8 @@ export {
   Camera, MessageSquare, X, ListTree, Pencil, Search, Plus, ClipboardList,
   User, Calendar, ShieldCheck, CircleCheck, SlidersHorizontal, Check, Send,
   Copy, FileText, Trash2, Upload, Link2, Bell, Download, Printer,
+  Briefcase, Boxes, Activity, LayoutTemplate, Maximize2,
+  House as Home,
   CircleQuestionMark as CircleHelp,
   EllipsisVertical as MoreVertical,
   CircleAlert as AlertCircle,

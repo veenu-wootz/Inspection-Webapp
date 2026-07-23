@@ -23,7 +23,7 @@ export const hex = {
   red: "#f87171",
 };
 
-export type PointStatus = "Pass" | "Doubt" | "Fail" | "N/R";
+export type PointStatus = "Pass" | "Doubt" | "Fail" | "N/A";
 export type CardStatus = "verified" | "unverified";
 
 // Point status → Tailwind classes + a literal dot colour, matching
@@ -32,7 +32,7 @@ export const pointStatusStyle: Record<PointStatus, { bg: string; text: string; b
   Pass: { bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/20", dot: hex.green },
   Doubt: { bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/20", dot: hex.amber },
   Fail: { bg: "bg-red-500/10", text: "text-red-400", border: "border-red-500/20", dot: hex.red },
-  "N/R": { bg: "bg-[#2a2d35]", text: "text-[#9ca3af]", border: "border-[#3a3d45]", dot: hex.muted },
+  "N/A": { bg: "bg-[#2a2d35]", text: "text-[#9ca3af]", border: "border-[#3a3d45]", dot: hex.muted },
 };
 
 // Card status → Tailwind classes, matching cardStatusColor() on the web
@@ -48,3 +48,18 @@ export const stageTagStyle = {
   "Awaiting Review": { bg: "bg-amber-500/5", text: "text-amber-400/80", border: "border-amber-500/15" },
   Rework: { bg: "bg-rose-500/5", text: "text-rose-400/80", border: "border-rose-500/15" },
 } as const;
+
+export type StageTag = "Awaiting Review" | "Rework" | null;
+
+// The single status shown on a card / detail: the most specific of the
+// workflow states. Verified wins; otherwise Rework or Awaiting Review if set;
+// otherwise plain Unverified.
+export function displayStatus(cardStatus: CardStatus, stageTag: StageTag) {
+  if (cardStatus === "verified")
+    return { kind: "verified" as const, label: "Verified", bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/20", dot: hex.green };
+  if (stageTag === "Rework")
+    return { kind: "rework" as const, label: "Rework", bg: "bg-rose-500/10", text: "text-rose-400", border: "border-rose-500/20", dot: "#fb7185" };
+  if (stageTag === "Awaiting Review")
+    return { kind: "awaiting" as const, label: "Awaiting Review", bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/20", dot: hex.amber };
+  return { kind: "unverified" as const, label: "Unverified", bg: "bg-[#2a2d35]", text: "text-[#9ca3af]", border: "border-[#3a3d45]", dot: hex.muted };
+}

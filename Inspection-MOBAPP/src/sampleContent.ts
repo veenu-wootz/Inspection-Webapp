@@ -90,7 +90,7 @@ export const SAMPLE_INSPECTIONS: SampleInspection[] = [
         comment: "One sample marginally close to lower limit.",
       },
       { id: "p3", parameterName: "Casting Surface", type: "Visual", status: "Pass", instrument: "Visual / Magnifier" },
-      { id: "p4", parameterName: "Material Certificate", type: "Test/Reports", status: "N/R", nrReason: "Vendor certificate pending upload" },
+      { id: "p4", parameterName: "Material Certificate", type: "Test/Reports", status: "N/A", nrReason: "Vendor certificate pending upload" },
     ],
   },
   {
@@ -311,3 +311,25 @@ export const REVIEWERS = [
   { id: "r3", name: "Sneha Iyer", role: "Senior Inspector" },
 ];
 export const SAMPLE_DRAWING_URL = "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf";
+// A distinct sample PDF used to stand in for a Test/Reports point's report.
+export const SAMPLE_REPORT_URL = "https://www.africau.edu/images/default/sample.pdf";
+
+// Seed list for the instrument dropdown on the Edit Parameter screen. A real
+// build would fetch this (and persist user-added instruments) from a DB;
+// here it's a static starter set that the creatable dropdown adds onto.
+export const INSTRUMENTS = [
+  "Vernier Caliper",
+  "Micrometer",
+  "Dial Indicator",
+  "Height Gauge",
+  "Bore Gauge",
+  "CMM",
+  "Depth Gauge",
+  "Visual / Magnifier",
+];
+
+// A deterministic placeholder image used to stand in for a captured/uploaded
+// sample photo (UI-only — no real camera or file picker wired up yet).
+export function samplePhotoFor(seed: string): string {
+  return `https://picsum.photos/seed/${seed}/480/360`;
+}
